@@ -1,0 +1,43 @@
+/* Loaded after the original styles through increased selector specificity. */
+:root:root{--bg:#101216;--panel:#191c22;--fg:#edf0f5;--mut:#9aa3b2;--bd:#2b303a;--hair:#292e38;--red:#fa5b63;--side:#13151a;--line:#3c4452;color-scheme:dark}
+html body{font-family:"Segoe UI",sans-serif;background:var(--bg)}
+.app aside{border-right:1px solid var(--bd);padding-top:32px}
+.app main{max-width:1440px;padding:42px 44px 72px;min-width:0}
+.app .logo{padding-bottom:30px}
+.app nav{padding:10px}
+.app nav button{border:0;border-radius:9px;margin:4px 0;padding:13px 15px;color:var(--mut);transition:background .15s,color .15s}
+.app nav button.on{background:#332027;color:#ff9398;box-shadow:inset 3px 0 var(--red)}
+.app nav button:hover{background:#242832;color:var(--fg)}
+.app h1{font-size:30px;font-weight:650;letter-spacing:-.035em}
+.app .bar{width:28px;border-radius:4px;margin:16px 0}
+.app .desc{font-size:14px;max-width:80ch;color:var(--mut)}
+.app .grid,.app .elw,.app .note,.app .plots>div{border-radius:12px}
+.app input,.app select{border-radius:7px;background:#12151a;min-height:40px}
+.app input:hover,.app select:hover{border-color:#697485}
+.app .btn{border-radius:7px;min-height:38px;transition:background .15s}
+.app .btn:hover{background:#303541}
+.app .btn.red{background:var(--red);color:#171216}
+.app table{border-radius:12px;overflow:hidden;border-collapse:separate;border-spacing:0}
+.app .sub{font-size:12px;color:var(--mut)}
+.app .ft{margin-top:40px;opacity:.5}
+.studio{border:1px solid #343b48;border-radius:14px;overflow:hidden;background:#15191f;margin-bottom:24px}
+.studio-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:#1c2028;border-bottom:1px solid var(--bd)}
+.studio-toolbar .btn{font-size:13px;padding:7px 12px}
+.studio-toolbar .btn[aria-pressed="true"]{border-color:var(--red);background:#3a252e;color:#ffb0b4}
+.studio-toolbar select{width:auto;max-width:205px;font-size:13px}
+.studio-toolbar label{margin:0;text-transform:none;font-size:12px}
+.studio-toolbar input{width:76px;font-size:13px}
+.studio-toolbar .spacer{flex:1}
+.studio-stage{position:relative}
+.studio canvas{display:block;width:100%;height:520px;touch-action:none;outline-offset:-3px}
+.studio-overlay{position:absolute;top:18px;left:20px;pointer-events:none;color:#8994a6;font-size:12px;letter-spacing:.04em}
+.studio-overlay strong{display:block;color:#edf0f5;font-weight:600;font-size:14px;margin-bottom:5px}
+.studio-status{padding:10px 16px;display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#a8b2c2;border-top:1px solid var(--bd);background:#1c2028}
+.studio-help{padding:10px 16px;font-size:12px;color:#8e9aac;border-top:1px solid var(--bd)}
+.studio .btn:disabled{opacity:.35;cursor:default}
+.app details{margin:18px 0}
+.app summary{cursor:pointer;color:var(--mut);font-size:13px;padding:8px 0}
+.app .erow.selected{border-left:3px solid var(--red);padding-left:6px}
+.app button:focus-visible,.app canvas:focus-visible,.app summary:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+@media(max-width:1100px){.app{grid-template-columns:220px 1fr}.app main{padding:30px 24px}}
+@media(max-width:820px){.app{grid-template-columns:1fr}.app aside{padding-top:16px}.app nav{display:flex}.app nav button{white-space:nowrap;margin:0 3px}.app main{padding:24px 14px}.app h1{font-size:26px}.studio canvas{height:420px}.studio-status{flex-wrap:wrap}.studio-toolbar .spacer{display:none}}
