@@ -14,27 +14,31 @@
     const html = originalHTML();
     selected = -1;
     history = []; future = []; previous = '';
-    return html.replace('<div id="els">', `<section class="studio" aria-label="3D-конструктор антенны">
+    const split = html.indexOf('<div id="els">');
+    const settings = html.slice(0, split);
+    const elements = html.slice(split, html.indexOf('<p><button class="btn red"', split));
+    return `<div class="studio-layout"><section class="studio" aria-label="3D-конструктор антенны">
       <div class="studio-toolbar">
         <button class="btn" data-tool="select" aria-pressed="true">↖ Выбрать</button>
         <button class="btn" data-tool="add" aria-pressed="false">＋ Установить</button>
         <select id="studio-type" aria-label="Тип устанавливаемого элемента">${TY.map(([v,t]) => `<option value="${v}">${t}</option>`).join('')}</select>
-        <label for="studio-height">Высота, м</label><input id="studio-height" type="number" value="0" step="0.5">
-        <label for="studio-snap">Шаг, м</label><select id="studio-snap"><option value="0.5">0,5</option><option value="1">1</option><option value="0.1">0,1</option><option value="0">Свободно</option></select>
+        <div class="studio-field"><label for="studio-height">Высота, м</label><input id="studio-height" type="number" value="0" step="0.5"></div>
+        <div class="studio-field"><label for="studio-snap">Шаг, м</label><select id="studio-snap"><option value="0.5">0,5</option><option value="1">1</option><option value="0.1">0,1</option><option value="0">Свободно</option></select></div>
         <span class="spacer"></span>
         <button class="btn" id="studio-fit" title="Показать всю антенну">Вписать</button>
         <button class="btn" id="studio-top">Сверху</button>
         <button class="btn" id="studio-orbit">3D</button>
       </div>
       <div class="studio-stage"><canvas tabindex="0" aria-label="Сцена антенны. Клик для установки, перетаскивание для перемещения, правая кнопка для поворота камеры."></canvas>
-        <div class="studio-overlay"><strong>Мастерская антенн</strong>Размеры в метрах · полуволновые элементы</div></div>
+        <div class="studio-overlay"><strong>Сцена 3D</strong>Полуволновые элементы</div></div>
       <div class="studio-status"><span id="studio-message" role="status" aria-live="polite"></span><span id="studio-position"></span></div>
       <div class="studio-toolbar">
         <button class="btn" id="studio-undo" aria-label="Отменить действие">↶ Отменить</button>
         <button class="btn" id="studio-redo" aria-label="Повторить действие">↷ Повторить</button>
         <span class="spacer"></span><button class="btn" id="studio-copy">Дублировать</button><button class="btn" id="studio-delete">Удалить выбранный</button>
       </div><div class="studio-help">Клик — выбор или установка · перетаскивание элемента — перемещение · правая кнопка / Alt + перетаскивание — обзор · колесо — масштаб · Esc — выбор · Delete — удалить</div>
-      </section><details><summary>Точные параметры элементов</summary><div id="els">`).replace('<p><button class="btn red" onclick="addEl()">Добавить элемент</button></p>', '</details>');
+      </section><section class="studio-settings" aria-labelledby="studio-settings-heading"><h2 id="studio-settings-heading">Параметры антенны</h2>${settings}</section></div>
+      <details><summary>Точные параметры элементов</summary>${elements}</details><div id="out"></div>`;
   };
 
   function record() {
@@ -99,10 +103,11 @@
   }
   function element(e,index,preview=false) {
     const pos=[e.x,e.y,e.z],p=project(pos), ends=endpoints(e), active=index===selected&&!preview;
-    line([e.x,e.y,0],pos,'#535e73',1,[4,5]);
-    line(...ends,preview?'#89dfc5':active?'#ff737c':'#b9c9dc',active?6:4,preview?[7,5]:[]);
-    context.beginPath(); context.arc(...p,active?7:5,0,Math.PI*2); context.fillStyle=preview?'#89dfc5':'#fa5b63';context.fill();
-    context.fillStyle=preview?'#89dfc5':'#d9e2ef';context.font='12px Segoe UI';
+    line([e.x,e.y,0],pos,'#626262',1,[4,5]);
+    if(active)line(...ends,'rgba(255, 54, 74, .22)',14);
+    line(...ends,preview?'#ff92a0':active?'#ff465b':'#f5f5f5',active?5:3,preview?[7,5]:[]);
+    context.beginPath(); context.arc(...p,active?7:5,0,Math.PI*2); context.fillStyle=preview?'#ff92a0':'#ff465b';context.fill();
+    context.fillStyle=preview?'#ffb3bb':'#f5f5f5';context.font='12px Segoe UI';
     context.fillText(preview?'Установить':String(index+1),p[0]+12,p[1]-12);
   }
   function draw() {
@@ -110,16 +115,22 @@
     const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
     context.setTransform(dpr,0,0,dpr,0,0);context.clearRect(0,0,w,h);
-    context.fillStyle='#15191f';context.fillRect(0,0,w,h);
+    const glow=context.createRadialGradient(w*.5,h*.45,0,w*.5,h*.45,Math.max(w,h)*.65);
+    glow.addColorStop(0,'#1b1113');glow.addColorStop(1,'#0c0c0d');
+    context.fillStyle=glow;context.fillRect(0,0,w,h);
     const step=Math.pow(10,Math.floor(Math.log10(45/scale))),extent=Math.ceil(Math.max(w,h)/scale/step)*step;
-    for(let v=-extent;v<=extent;v+=step){line([v,-extent,0],[v,extent,0],'#242c38');line([-extent,v,0],[extent,v,0],'#242c38');}
-    line([-extent,0,0],[extent,0,0],'#7a414f');line([0,-extent,0],[0,extent,0],'#3b786e');line([0,0,0],[0,0,length()],'#536ca1');
-    [[extent*.6,0,0,'X','#eb8995'],[0,extent*.6,0,'Y','#7fcbba'],[0,0,length(),'Z','#93b3f2']].forEach(([x,y,z,t,c])=>{const p=project([x,y,z]);context.fillStyle=c;context.fillText(t,p[0]+6,p[1]-6);});
+    for(let i=-Math.round(extent/step);i<=Math.round(extent/step);i++){
+      const v=i*step,color=i%5===0?'#424042':'#282628';
+      line([v,-extent,0],[v,extent,0],color);line([-extent,v,0],[extent,v,0],color);
+    }
+    line([-extent,0,0],[extent,0,0],'#a63242');line([0,-extent,0],[0,extent,0],'#777479');line([0,0,0],[0,0,length()],'#aaa7aa',1,[4,4]);
+    context.font='12px Segoe UI';
+    [[extent*.6,0,0,'X','#ff7383'],[0,extent*.6,0,'Y','#d0ccd0'],[0,0,length(),'Z','#d0ccd0']].forEach(([x,y,z,t,c])=>{const p=project([x,y,z]);context.fillStyle=c;context.fillText(t,p[0]+6,p[1]-6);});
     const elements=readEls();
     // Draw distant elements first for consistent selection cues in the orthographic view.
     elements.map((e,i)=>({e,i,depth:e.x*Math.sin(yaw)+e.y*Math.cos(yaw)})).sort((a,b)=>a.depth-b.depth).forEach(({e,i})=>element(e,i));
     if(ghost)element(ghost,-1,true);
-    context.fillStyle='#8c99ad';context.font='12px Segoe UI';context.fillText(`Сетка ${sig(step)} м`,20,h-18);
+    context.fillStyle='#a5a0a4';context.fillText(`Сетка ${sig(step)} м`,20,h-18);
   }
   function hit(x,y) {
     let best=-1,distance=14;
