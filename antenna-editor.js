@@ -6,6 +6,8 @@
   let canvas, context, selected = -1, mode = 'select', ghost = null, gesture = null;
   let yaw = -.65, elevation = .65, scale = 22, center = [0, 0, 0];
   let history = [], future = [], previous = '', frame = 0;
+  let placement = null, placementFrame = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const clone = value => JSON.parse(JSON.stringify(value));
   const snapshot = () => JSON.stringify(readEls());
 
@@ -17,7 +19,9 @@
     const split = html.indexOf('<div id="els">');
     const settings = html.slice(0, split);
     const elements = html.slice(split, html.indexOf('<p><button class="btn red"', split));
+    placement = null;
     return `<div class="studio-layout"><section class="studio" aria-label="3D-конструктор антенны">
+      <header class="studio-header"><div><span class="studio-signal" aria-hidden="true"></span><h2>Рабочая сцена</h2></div><span id="studio-wave" class="studio-wave"></span></header>
       <div class="studio-toolbar">
         <button class="btn" data-tool="select" aria-pressed="true">↖ Выбрать</button>
         <button class="btn" data-tool="add" aria-pressed="false">＋ Установить</button>
@@ -30,14 +34,14 @@
         <button class="btn" id="studio-orbit">3D</button>
       </div>
       <div class="studio-stage"><canvas tabindex="0" aria-label="Сцена антенны. Клик для установки, перетаскивание для перемещения, правая кнопка для поворота камеры."></canvas>
-        <div class="studio-overlay"><strong>Сцена 3D</strong>Полуволновые элементы</div></div>
+        <div class="studio-overlay" id="studio-view" aria-hidden="true">3D · X / Y / Z</div></div>
       <div class="studio-status"><span id="studio-message" role="status" aria-live="polite"></span><span id="studio-position"></span></div>
       <div class="studio-toolbar">
         <button class="btn" id="studio-undo" aria-label="Отменить действие">↶ Отменить</button>
         <button class="btn" id="studio-redo" aria-label="Повторить действие">↷ Повторить</button>
         <span class="spacer"></span><button class="btn" id="studio-copy">Дублировать</button><button class="btn" id="studio-delete">Удалить выбранный</button>
       </div><div class="studio-help">Клик — выбор или установка · перетаскивание элемента — перемещение · правая кнопка / Alt + перетаскивание — обзор · колесо — масштаб · Esc — выбор · Delete — удалить</div>
-      </section><section class="studio-settings" aria-labelledby="studio-settings-heading"><h2 id="studio-settings-heading">Параметры антенны</h2>${settings}</section></div>
+      </section><section class="studio-settings" aria-labelledby="studio-settings-heading"><h2 id="studio-settings-heading">Параметры антенны</h2>${settings}<div id="studio-coordinates" class="studio-coordinates" hidden></div></section></div>
       <details><summary>Точные параметры элементов</summary>${elements}</details><div id="out"></div>`;
   };
 
@@ -64,6 +68,11 @@
     }
     $('studio-message').textContent = message || (mode === 'add' ? 'Кликните по сетке, чтобы установить элемент' : selected < 0 ? 'Выберите элемент в сцене' : `Выбран элемент ${selected + 1} · перетащите для перемещения`);
     $('studio-position').textContent = `${readEls().length} / 8 элементов`;
+    const coordinatePanel = $('studio-coordinates');
+    coordinatePanel.hidden = !active;
+    if (active) coordinatePanel.textContent = `X ${sig(active.x)} · Y ${sig(active.y)} · Z ${sig(active.z)} м`;
+    const frequency = n('g_f');
+    $('studio-wave').textContent = frequency > 0 && Number.isFinite(frequency) ? `λ ${sig(299.792458 / frequency)} м` : '';
     $('studio-undo').disabled = !history.length;
     $('studio-redo').disabled = !future.length;
     $('studio-copy').disabled = selected < 0 || readEls().length >= 8;
@@ -111,6 +120,7 @@
     context.fillText(preview?'Установить':String(index+1),p[0]+12,p[1]-12);
   }
   function draw() {
+    cancelAnimationFrame(placementFrame);
     if (!canvas?.isConnected) return;
     const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
@@ -130,6 +140,19 @@
     // Draw distant elements first for consistent selection cues in the orthographic view.
     elements.map((e,i)=>({e,i,depth:e.x*Math.sin(yaw)+e.y*Math.cos(yaw)})).sort((a,b)=>a.depth-b.depth).forEach(({e,i})=>element(e,i));
     if(ghost)element(ghost,-1,true);
+    if (placement) {
+      const progress = (performance.now() - placement.time) / 420;
+      if (progress >= 1 || reducedMotion.matches) placement = null;
+      else {
+        const [x,y] = project(placement.position);
+        context.beginPath();
+        context.arc(x,y,7 + 34 * progress,0,Math.PI * 2);
+        context.strokeStyle = `rgba(255, 70, 91, ${1 - progress})`;
+        context.lineWidth = 2;
+        context.stroke();
+        placementFrame = requestAnimationFrame(draw);
+      }
+    }
     context.fillStyle='#a5a0a4';context.fillText(`Сетка ${sig(step)} м`,20,h-18);
   }
   function hit(x,y) {
@@ -166,8 +189,8 @@
     canvas._disconnect=()=>resize.disconnect();
     document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setMode(b.dataset.tool));
     $('studio-fit').onclick=fit;
-    $('studio-top').onclick=()=>{elevation=Math.PI/2;yaw=0;draw();};
-    $('studio-orbit').onclick=()=>{yaw=-.65;elevation=.65;draw();};
+    $('studio-top').onclick=()=>{elevation=Math.PI/2;yaw=0;$('studio-view').textContent='Сверху · X / Y';draw();};
+    $('studio-orbit').onclick=()=>{yaw=-.65;elevation=.65;$('studio-view').textContent='3D · X / Y / Z';draw();};
     $('studio-undo').onclick=()=>undo();$('studio-redo').onclick=()=>undo(true);
     $('studio-delete').onclick=remove;
     $('els').addEventListener('click', event => {
@@ -195,13 +218,15 @@
     canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onpointerdown=e=>{
       if(e.button!==0&&e.button!==2)return;
-      canvas.focus();const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);
+      canvas.focus({preventScroll:true});const [x,y]=point(e);canvas.setPointerCapture(e.pointerId);
       if(e.button===2||e.altKey){gesture={kind:'orbit',x,y,yaw,elevation};return;}
       if(mode==='add'){
         const elements=readEls(),z=+$('studio-height').value;
         if(elements.length>=8){status('Достигнут лимит — 8 элементов');return;}
         if(!Number.isFinite(z)){status('Введите конечную высоту установки');return;}
         const [px,py]=snapped(unproject(x,y,z));
+        ghost = null;
+        placement = {position:[px,py,z],time:performance.now()};
         elements.push({t:$('studio-type').value,x:px,y:py,z,a:1,ph:0});selected=elements.length-1;updateRows(elements);return;
       }
       selected=hit(x,y);status();draw();
@@ -210,7 +235,7 @@
     };
     canvas.onpointermove=e=>{
       const [x,y]=point(e);
-      if(gesture?.kind==='orbit'){yaw=gesture.yaw+(x-gesture.x)*.008;elevation=Math.max(.15,Math.min(Math.PI/2,gesture.elevation+(y-gesture.y)*.008));draw();return;}
+      if(gesture?.kind==='orbit'){yaw=gesture.yaw+(x-gesture.x)*.008;elevation=Math.max(.15,Math.min(Math.PI/2,gesture.elevation+(y-gesture.y)*.008));$('studio-view').textContent=elevation===Math.PI/2?'Сверху · X / Y':'3D · X / Y / Z';draw();return;}
       if(gesture?.kind==='move'){
         const p=unproject(x,y,gesture.element.z), q=snapped([gesture.element.x+p[0]-gesture.start[0],gesture.element.y+p[1]-gesture.start[1],gesture.element.z]);
         const elements=clone(gesture.elements);Object.assign(elements[selected],{x:q[0],y:q[1]});
